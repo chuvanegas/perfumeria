@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>💎 POS Perfumería</title>
+
+  <!-- Chart.js para dashboard -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- SweetAlert2 (toasts/alertas) -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    :root{
+      --bg:#0f0f0f; --panel:#1c1c1c; --ink:#eee; --ink-dim:#bbb;
+      --brand:#ffd60a; --brand-2:#ffc300; --line:#333; --line-2:#444;
+    }
+    *{box-sizing:border-box}
+    body{font-family:'Segoe UI',system-ui,Arial; background:var(--bg); color:var(--ink); margin:0}
+    header{background:#1e1e1e; padding:22px; text-align:center; color:var(--brand); font-size:26px; font-weight:800; border-bottom:2px solid var(--brand)}
+    .tabs{display:flex; gap:8px; padding:10px; background:#141414; position:sticky; top:0; z-index:5}
+    .tabs button{
+      flex:1; padding:16px 14px; border:none; border-radius:12px;
+      background:#202020; color:#fff; font-size:16px; font-weight:800;
+      cursor:pointer; transition:.2s; outline:1px solid #2a2a2a;
+    }
+    .tabs button:hover{background:#262626}
+    .tabs button.active{background:#242424; outline:2px solid var(--brand); color:var(--brand)}
+    .wrap{padding:18px}
+    .card{
+      background:var(--panel); border-radius:14px; padding:18px; margin:0 auto 18px; max-width:1200px;
+      box-shadow:0 6px 16px rgba(0,0,0,.35); border:1px solid #222;
+    }
+    h3{margin:4px 0 14px; color:var(--brand)}
+    .grid{display:grid; grid-template-columns:repeat(2,minmax(240px,1fr)); gap:14px}
+    @media (max-width:820px){ .grid{grid-template-columns:1fr} }
+    label{font-weight:600; font-size:14px}
+    input,select{
+      width:100%; padding:12px 12px; margin-top:6px; border-radius:10px; border:1px solid var(--line-2);
+      outline:none; background:#fff; color:#000; font-size:15px;
+    }
+    input[readonly]{background:#efefef}
+    .btn{
+      margin-top:14px; padding:16px; width:100%; border:none; border-radius:12px; cursor:pointer;
+      font-weight:900; font-size:16px; background:var(--brand); color:#201a00;
+      box-shadow:0 6px 12px rgba(255,214,10,.25);
+    }
+    .btn:hover{background:var(--brand-2)}
+    table{width:100%; border-collapse:collapse; margin-top:12px; font-size:14px}
+    th,td{border:1px solid var(--line-2); padding:10px; text-align:center}
+    th{background:#2a2a2a; color:var(--brand)}
+    .hint{color:var(--ink-dim); font-size:12px; margin-top:6px}
+    canvas{background:#fff; border-radius:12px; padding:8px}
+  </style>
+</head>
+<body>
+<header>💎 Sistema Perfumería — Google Sheets en Tiempo Real</header>
+
+<!-- pestañas -->
+<div class="tabs">
+  <button class="tablink active" onclick="openTab(event,'ventas')">🧾 Ventas</button>
+  <button class="tablink" onclick="openTab(event,'inventario')">📦 Inventario</button>
+  <button class="tablink" onclick="openTab(event,'gastos')">💰 Gastos</button>
+  <button class="tablink" onclick="openTab(event,'empleados')">👷 Empleados</button>
+  <button class="tablink" onclick="openTab(event,'compras')">🛒 Compras</button>
+  <button class="tablink" onclick="openTab(event,'balance')">📑 Balance</button>
+  <button class="tablink" onclick="openTab(event,'dashboard')">📊 Dashboard</button>
+</div>
+
+<div class="wrap">
+
+  <!-- VENTAS -->
+  <div id="ventas" class="card tab-content" style="display:block">
+    <h3>Registrar Venta</h3>
+    <div class="grid">
+      <div><label>Factura<input id="v_factura" placeholder="FAC-0001"/></label></div>
+      <div><label>Cliente<input id="v_cliente" placeholder="Nombre del cliente"/></label></div>
+      <div>
+        <label>Categoría
+          <select id="v_categoria">
+            <option value="PERFUME_PREPARADO">Perfume preparado</option>
+            <option value="PERFUME_ORIGINAL">Perfume original</option>
+            <option value="PROMOCION">Promoción</option>
+            <option value="OTRO">Otro</option>
+          </select>
+        </label>
+      </div>
+      <div><label>Producto<input id="v_producto" placeholder="Ej: One Million"/></label></div>
+      <div>
+        <label>Frasco (ml)
+          <select id="v_frasco">
+            <option>10</option><option>30</option><option>50</option><option>100</option>
+          </select>
+        </label>
+      </div>
+      <div>
+        <label>Gramos esencia
+          <select id="v_gramos">
+            <option>1</option><option>5</option><option>10</option><option>15</option><option>20</option>
+          </select>
+        </label>
+      </div>
+      <div><label>Cantidad<input type="number" id="v_cantidad" value="1" min="1"/></label></div>
+      <div>
+        <label>Precio unitario (COP)
+          <input id="v_precio" inputmode="numeric" placeholder="$ 0" />
+          <div class="hint">Se formatea automáticamente en pesos colombianos</div>
+        </label>
+      </div>
+    </div>
+    <button class="btn" onclick="registrar('registrarVenta')">💾 Registrar venta</button>
+
+    <h3 style="margin-top:22px">Historial de Ventas</h3>
+    <div id="tablaVentas"></div>
+  </div>
+
+  <!-- INVENTARIO -->
+  <div id="inventario" class="card tab-content">
+    <h3>Registrar Inventario</h3>
+    <div class="grid">
+      <div><label>Producto<input id="i_nombre" placeholder="Nombre comercial"/></label></div>
+      <div>
+        <label>Frasco (ml)
+          <select id="i_frasco">
+            <option>10</option><option>30</option><option>50</option><option>100</option>
+          </select>
+        </label>
+      </div>
+      <div>
+        <label>Gramos esencia
+          <select id="i_gramos">
+            <option>1</option><option>5</option><option>10</option><option>15</option><option>20</option>
+          </select>
+        </label>
+      </div>
+      <div><label>Cantidad<input type="number" id="i_cantidad" value="1" min="0"/></label></div>
+      <div><label>Costo compra (COP)<input id="i_costo" placeholder="$ 0"/></label></div>
+      <div><label>Precio venta (COP)<input id="i_precio" placeholder="$ 0"/></label></div>
+    </div>
+    <button class="btn" onclick="registrar('registrarInventario')">💾 Guardar inventario</button>
+
+    <h3 style="margin-top:22px">Inventario Actual</h3>
+    <div id="tablaInventario"></div>
+  </div>
+
+  <!-- GASTOS -->
+  <div id="gastos" class="card tab-content">
+    <h3>Registrar Gasto</h3>
+    <div class="grid">
+      <div>
+        <label>Categoría
+          <select id="g_categoria">
+            <option>COMPRA_ESENCIA</option>
+            <option>COMPRA_FRASCOS</option>
+            <option>SERVICIOS</option>
+            <option>ARRENDAMIENTO</option>
+            <option>OTRO</option>
+          </select>
+        </label>
+      </div>
+      <div><label>Concepto<input id="g_concepto" placeholder="Detalle del gasto"/></label></div>
+      <div><label>Monto (COP)<input id="g_monto" placeholder="$ 0"/></label></div>
+    </div>
+    <button class="btn" onclick="registrar('registrarGasto')">💾 Registrar gasto</button>
+
+    <h3 style="margin-top:22px">Historial de Gastos</h3>
+    <div id="tablaGastos"></div>
+  </div>
+
+  <!-- EMPLEADOS -->
+  <div id="empleados" class="card tab-content">
+    <h3>Pago a Empleado</h3>
+    <div class="grid">
+      <div><label>Nombre<input id="e_nombre" placeholder="Empleado"/></label></div>
+      <div><label>Concepto<input id="e_concepto" placeholder="Pago día / bono"/></label></div>
+      <div><label>Monto (COP)<input id="e_pago" placeholder="$ 0"/></label></div>
+    </div>
+    <button class="btn" onclick="registrar('registrarEmpleado')">💾 Registrar pago</button>
+
+    <h3 style="margin-top:22px">Pagos Empleados</h3>
+    <div id="tablaEmpleados"></div>
+  </div>
+
+  <!-- COMPRAS -->
+  <div id="compras" class="card tab-content">
+    <h3>Registrar Compra</h3>
+    <div class="grid">
+      <div><label>Insumo<input id="c_insumo" placeholder="Frascos, etiquetas, etc."/></label></div>
+      <div><label>Cantidad<input type="number" id="c_cantidad" value="1" min="1"/></label></div>
+      <div><label>Costo unitario (COP)<input id="c_costo" placeholder="$ 0"/></label></div>
+    </div>
+    <button class="btn" onclick="registrar('registrarCompra')">💾 Registrar compra</button>
+
+    <h3 style="margin-top:22px">Historial de Compras</h3>
+    <div id="tablaCompras"></div>
+  </div>
+
+  <!-- BALANCE -->
+  <div id="balance" class="card tab-content">
+    <h3>📑 Balance</h3>
+    <div id="tablaBalance"></div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="card tab-content">
+    <h3>📊 Dashboard</h3>
+    <canvas id="graficoBalance"></canvas>
+  </div>
+
+</div>
+
+<script>
+  // 👉 PEGA AQUÍ TU LINK /exec (Apps Script WebApp)
+  const APP_URL = "https://script.google.com/macros/s/AKfycbxw3vv2yWnDYQkSQFbWFCtPDVG4CSfN00t9C2Ge9iB3-jkMpBqN9RwPldtA-EiAPg4/exec";
+
+  // === Formateador COP (es-CO) ===
+  // Fuente: Intl.NumberFormat (MDN) 
+  // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat
+  const fmtCOP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+
+  // Aplica formato COP a inputs de dinero
+  ["v_precio","i_costo","i_precio","g_monto","e_pago","c_costo"].forEach(id=>{
+    const el = () => document.getElementById(id);
+    document.addEventListener('blur', (ev)=>{
+      if(ev.target && ev.target.id === id){
+        const n = parseInt(String(el().value).replace(/\D/g,'')) || 0;
+        el().value = n ? fmtCOP.format(n) : "";
+      }
+    }, true);
+  });
+
+  // Toast básico con SweetAlert2 (toast mode)
+  // Docs: https://sweetalert2.github.io/  y CDN: https://www.jsdelivr.com/package/npm/sweetalert2
+  const toast = (title, icon="success") => {
+    Swal.fire({ toast:true, position:"top-end", showConfirmButton:false, timer:1900, timerProgressBar:true, icon, title });
+  };
+
+  // Tabs
+  function openTab(evt, id){
+    document.querySelectorAll('.tab-content').forEach(x=>x.style.display='none');
+    document.querySelectorAll('.tablink').forEach(x=>x.classList.remove('active'));
+    document.getElementById(id).style.display='block';
+    evt.currentTarget.classList.add('active');
+  }
+
+  // Helpers
+  const moneyToNumber = v => parseInt(String(v||"").replace(/\D/g,'')) || 0;
+  const val = id => document.getElementById(id).value;
+
+  // ===== REGISTROS =====
+  function registrar(action){
+    let payload = { action };
+    try{
+      if(action==="registrarVenta"){
+        payload = {
+          action,
+          factura: val('v_factura'),
+          cliente: val('v_cliente'),
+          categoria: val('v_categoria'),
+          producto: val('v_producto'),
+          frasco: parseInt(val('v_frasco')),
+          gramos: parseInt(val('v_gramos')),
+          cantidad: parseInt(val('v_cantidad')||1),
+          precio: moneyToNumber(val('v_precio'))
+        };
+      }
+      if(action==="registrarInventario"){
+        payload = {
+          action,
+          nombre: val('i_nombre'),
+          frasco: parseInt(val('i_frasco')),
+          gramos: parseInt(val('i_gramos')),
+          cantidad: parseInt(val('i_cantidad')||0),
+          costo: moneyToNumber(val('i_costo')),
+          precio: moneyToNumber(val('i_precio'))
+        };
+      }
+      if(action==="registrarGasto"){
+        payload = { action, concepto: val('g_concepto'), categoria: val('g_categoria'), monto: moneyToNumber(val('g_monto')) };
+      }
+      if(action==="registrarEmpleado"){
+        payload = { action, nombre: val('e_nombre'), concepto: val('e_concepto'), pago: moneyToNumber(val('e_pago')) };
+      }
+      if(action==="registrarCompra"){
+        payload = { action, insumo: val('c_insumo'), cantidad: parseInt(val('c_cantidad')||1), costoUnit: moneyToNumber(val('c_costo')) };
+      }
+
+      fetch(APP_URL,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      })
+      .then(r=>r.json())
+      .then(res=>{
+        // Mensajes “pro”
+        if(action==="registrarVenta")   toast('✅ Venta exitosa');
+        if(action==="registrarGasto")   toast('✅ Gasto guardado');
+        if(action==="registrarEmpleado")toast('✅ Pago registrado');
+        if(action==="registrarCompra")  toast('✅ Compra registrada');
+        if(action==="registrarInventario") toast('✅ Inventario guardado');
+
+        cargarTodo();
+      })
+      .catch(err=>{
+        Swal.fire({icon:'error', title:'Error', text:String(err)});
+      });
+    }catch(e){
+      Swal.fire({icon:'error', title:'Error', text:String(e)});
+    }
+  }
+
+  // ===== Tablas =====
+  function renderTable(data, where){
+    if(!data || !data.length){ document.getElementById(where).innerHTML=""; return; }
+    let html = "<table><tr>";
+    data[0].forEach(h=> html += `<th>${h}</th>`);
+    html += "</tr>";
+    for(let i=1;i<data.length;i++){
+      html += "<tr>";
+      data[i].forEach((c,idx)=>{
+        // Intenta formatear columnas de dinero automáticamente
+        const isMoneyCol = ["PRECIO","COSTO","MONTO","COSTO_UNIT","PAGO","TOTAL","VENTAS","GASTOS","COMPRAS","EMPLEADOS","UTILIDAD"].includes(String(data[0][idx]).toUpperCase());
+        const val = (isMoneyCol && c) ? fmtCOP.format(+c) : (c ?? "");
+        html += `<td>${val}</td>`;
+      });
+      html += "</tr>";
+    }
+    html += "</table>";
+    document.getElementById(where).innerHTML = html;
+  }
+
+  function cargar(action, where){
+    fetch(APP_URL + "?action=" + action)
+      .then(r=>r.json())
+      .then(d=> renderTable(d, where))
+      .catch(_=>{ /* silencioso */ });
+  }
+
+  // Dashboard
+  function cargarDashboard(){
+    fetch(APP_URL + "?action=obtenerBalance")
+      .then(r=>r.json())
+      .then(data=>{
+        if(!data || data.length<=1) return;
+        const labels=[], ventas=[], gastos=[], compras=[], empleados=[], utilidad=[];
+        for(let i=1;i<data.length;i++){
+          labels.push(new Date(data[i][0]).toLocaleDateString('es-CO'));
+          ventas.push(+data[i][1]||0); gastos.push(+data[i][2]||0);
+          compras.push(+data[i][3]||0); empleados.push(+data[i][4]||0);
+          utilidad.push(+data[i][5]||0);
+        }
+        const ctx = document.getElementById('graficoBalance').getContext('2d');
+        if(window._chart){ window._chart.destroy(); }
+        window._chart = new Chart(ctx,{
+          type:'line',
+          data:{
+            labels,
+            datasets:[
+              {label:'Ventas', data:ventas, borderColor:'green', fill:false},
+              {label:'Gastos', data:gastos, borderColor:'red', fill:false},
+              {label:'Compras', data:compras, borderColor:'orange', fill:false},
+              {label:'Empleados', data:empleados, borderColor:'blue', fill:false},
+              {label:'Utilidad', data:utilidad, borderColor:'gold', fill:false},
+            ]
+          },
+          options:{
+            responsive:true,
+            plugins:{ legend:{ labels:{ color:'#fff' } } },
+            scales:{ x:{ ticks:{ color:'#fff' } }, y:{ ticks:{ color:'#fff' } } }
+          }
+        });
+      });
+  }
+
+  function cargarTodo(){
+    cargar("obtenerVentas","tablaVentas");
+    cargar("obtenerInventario","tablaInventario");
+    cargar("obtenerGastos","tablaGastos");
+    cargar("obtenerEmpleados","tablaEmpleados");
+    cargar("obtenerCompras","tablaCompras");
+    cargar("obtenerBalance","tablaBalance");
+    cargarDashboard();
+  }
+
+  // Primera carga
+  cargarTodo();
+</script>
+</body>
+</html>
